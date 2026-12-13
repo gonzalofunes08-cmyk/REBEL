@@ -1,0 +1,7 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Crear cuenta para un cliente</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="css/styles.css"></head>
+<body><main style="max-width:640px"><h2 style="font-size:56px">Cuenta para un cliente</h2>
+<p>Escribí el usuario (o correo) y la contraseña que le vas a dar al cliente. Se genera una línea para pegar dentro de <b>js/accounts.js</b>, entre los corchetes (si hay más de una cuenta, separalas con coma). Después subí el cambio a GitHub: el cliente ya puede ingresar desde cualquier dispositivo con esos datos.</p>
+<form id="f" class="fm"><label>Usuario o correo<input class="in" id="u" required autocapitalize="none" autocorrect="off" spellcheck="false"></label><label>Contraseña (mín. 6)<input class="in" id="p" type="text" required minlength="6" autocomplete="off"></label><button class="btn">Generar</button></form>
+<label style="display:block;margin-top:18px;font:700 11px Archivo;letter-spacing:.12em;text-transform:uppercase">Línea para accounts.js<textarea class="in" id="o" rows="4" readonly></textarea></label><button class="btn o" id="c" type="button" style="margin-top:10px">Copiar</button>
+<p style="color:var(--mut);font-size:13px">Ejemplo de accounts.js: <code>window.REBEL_ACCOUNTS=[{user:"...",salt:"...",hash:"..."}];</code> La contraseña no se guarda en texto: solo su huella cifrada.</p></main>
+<script src="js/auth.js"></script><script src="js/crear-cuenta.js"></script></body></html>

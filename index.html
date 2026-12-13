@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Rebel Indumentaria | Stock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="App de stock y caja de Rebel Indumentaria">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="login">
+  <div class="l"><img src="assets/logo-white.png" alt="Rebel Indumentaria"></div>
+  <div class="r"><div class="auth">
+    <img class="logo ml" src="assets/logo.png" alt="Rebel Indumentaria">
+    <div class="seg"><button type="button" class="on" data-tab="in">Ingresar</button><button type="button" data-tab="up">Crear cuenta</button></div>
+    <form id="lf" class="fm" autocomplete="on">
+      <h1>Entrá a<br>tu stock</h1>
+      <label>Usuario o correo<input class="in" id="lu" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Contraseña<input class="in pw" id="lp" type="password" autocomplete="current-password" required></label>
+      <label class="chk"><input type="checkbox" data-show> Mostrar contraseña</label>
+      <label class="chk"><input type="checkbox" id="lk" checked> Mantener sesión iniciada</label>
+      <div class="err" id="le" role="alert"></div>
+      <button class="btn">Ingresar</button>
+      <button type="button" class="lnk" data-tab="up">¿Primera vez? Creá tu cuenta</button>
+    </form>
+    <form id="rf" class="fm" autocomplete="on" hidden>
+      <h1>Creá tu<br>cuenta</h1>
+      <label>Usuario o correo<input class="in" id="ru" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required minlength="3" maxlength="60"></label>
+      <label>Contraseña (mín. 6)<input class="in pw" id="rp" type="password" autocomplete="new-password" required minlength="6"></label>
+      <label>Repetir contraseña<input class="in pw" id="rp2" type="password" autocomplete="new-password" required></label>
+      <label class="chk"><input type="checkbox" data-show> Mostrar contraseñas</label>
+      <div class="err" id="re" role="alert"></div>
+      <button class="btn">Crear cuenta</button>
+      <button type="button" class="lnk" data-tab="in">¿Ya tenés cuenta? Ingresá</button>
+    </form>
+  </div></div>
+</div>
+<div id="app"><div class="bar"><div id="mq"></div></div><header><img class="logo" src="assets/logo.png" alt="Rebel Indumentaria"><nav id="nav"></nav></header><main id="v"></main></div>
+<div class="ov" id="ov"><div class="mod" id="md"></div></div>
+<div class="toast" id="ts" role="status"></div>
+<noscript>Necesitás activar JavaScript para usar la app.</noscript>
+<script src="js/auth.js"></script>
+<script src="js/accounts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
