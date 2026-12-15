@@ -135,7 +135,7 @@ function pbk(pw,salt,it){var e=new TextEncoder(),p=e.encode(pw),s=e.encode(salt)
 var IT=150000;
 function soft(pw,salt){return new Promise(function(r){setTimeout(function(){r(pbk(pw,salt,IT))},30)})}
 function derive(pw,salt){if(w.crypto&&w.crypto.subtle){var e=new TextEncoder();return w.crypto.subtle.importKey("raw",e.encode(pw),"PBKDF2",false,["deriveBits"]).then(function(k){return w.crypto.subtle.deriveBits({name:"PBKDF2",salt:e.encode(salt),iterations:IT,hash:"SHA-256"},k,256)}).then(hex)["catch"](function(){return soft(pw,salt)})}return soft(pw,salt)}
-w.RebelAuth={derive:derive,rnd:rnd,soft:soft};
+w.RebelAuth={derive:derive,rnd:rnd,soft:soft,h:function(s){return hex(sha(new TextEncoder().encode(s)))}};
 })(window);
 
 window.REBEL_ACCOUNTS=[];
@@ -154,7 +154,7 @@ function seed(){var P=[["Jean Oversize Celeste","Pantalones",46900,26000,"jl"],[
 function blank(){return{prods:[],mv:[],sellers:["Vendedor 1"],nid:1,closes:[]}}
 function dk(){return"rebelStock2:"+user}
 function loadData(){var d=null;try{d=JSON.parse(localStorage.getItem(dk())||"null")}catch(e){}return d&&d.prods&&d.mv?d:blank()}
-function save(ns){if(!ns)S.updatedAt=Date.now();try{localStorage.setItem(dk(),JSON.stringify(S))}catch(e){toast("No se pudo guardar: sin espacio. Exportá una copia y usá fotos más chicas.")}if(!ns)fbQueue()}
+function save(ns){if(!ns)S.updatedAt=Date.now();try{localStorage.setItem(dk(),JSON.stringify(S))}catch(e){toast("No se pudo guardar: sin espacio. Exportá una copia y usá fotos más chicas.")}if(!ns){fbQueue();webQueue()}}
 function toast(m){var t=$("ts");t.textContent=m;t.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove("on")},2400)}
 var tot=function(p){return Object.keys(p.stock).reduce(function(a,k){return a+(+p.stock[k]||0)},0)};
 var today=function(){return ld(new Date())};
@@ -208,12 +208,37 @@ function fbConnect(){FB.busy=1;fbShow("sync");
   else return fbPush().then(function(){toast("Nube actualizada con los datos de este dispositivo")})})["catch"](fbErr)["then"](function(){FB.busy=0;
   if(FB.st=="err"){var m=FB.msg;FB.cfg.on=0;fbSet(FB.cfg);fbShow("off");toast(m)}else fbPoll();render()})}
 function fbPoll(){clearInterval(FB.poll);FB.poll=setInterval(function(){if(!document.hidden&&!FB.t&&!FB.busy)fbSync()},15000)}
-function fbInit(){FB.cfg=fbCfg();$("who").textContent=nick();clearInterval(FB.poll);if(FB.cfg&&FB.cfg.on){fbShow("sync");fbSync();fbPoll()}else fbShow("off")}
+function fbInit(){FB.cfg=fbCfg();$("who").textContent=nick();clearInterval(FB.poll);if(FB.cfg&&FB.cfg.on){fbShow("sync");fbSync();fbPoll();if(FB.cfg.web)webQueue()}else fbShow("off")}
 $("cloud").onclick=function(){view="nube";nav();render();window.scrollTo(0,0)};
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&S)fbSync()});
 function fbBox(){var c=fbCfg(),on=c&&c.on;
  return'<div class="bx"><h3>Nube · Firebase</h3><p style="color:var(--mut);margin-top:0">Guardá tus datos en Firebase Realtime Database y usalos desde varios dispositivos. Usá la misma URL y el mismo código en cada uno.</p><div class="f"><label class="w">URL de la base<input class="in" id="fu" placeholder="https://tu-proyecto-default-rtdb.firebaseio.com" value="'+esc(c?c.url:"")+'" autocapitalize="none" spellcheck="false"></label><label class="w">Código de la nube (es tu llave, no lo compartas)<input class="in" id="fc" value="'+esc(c?c.code:RebelAuth.rnd())+'" autocapitalize="none" spellcheck="false"></label></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+(on?'<button class="btn s" data-a="fbs">Sincronizar ahora</button><button class="btn s o" data-a="fbd">Desconectar</button>':'<button class="btn s" data-a="fbc">Conectar y sincronizar</button>')+'</div><p id="fbst" style="font-size:13px;color:var(--mut);margin-bottom:0">'+(on?"Conectado.":"No conectado.")+'</p><details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">¿Cómo lo configuro?</summary><ol style="padding-left:18px;color:var(--mut);font-size:13px"><li>En console.firebase.google.com creá un proyecto y entrá a Realtime Database → Crear base de datos.</li><li>Copiá la URL que aparece arriba (termina en firebaseio.com o firebasedatabase.app).</li><li>En la pestaña Reglas pegá esto y publicá:<pre style="white-space:pre-wrap;background:var(--paper);padding:8px;margin:6px 0">{"rules":{".read":false,".write":false,"rebelStock":{"$codigo":{".read":true,".write":true}}}}</pre></li><li>Pegá la URL y tu código acá y tocá Conectar. En otro dispositivo, usá la misma URL y el mismo código.</li></ol></details></div>'}
-function nube(){return'<div class="top"><h2>Nube</h2></div>'+fbBox()+acctBox()}
+
+/* ---------- publicar catálogo en la web ---------- */
+var WT=0,WS={st:"off",msg:""};
+function wKey(){return"rebelWeb:"+user}
+function wget(){try{return JSON.parse(localStorage.getItem(wKey())||"{}")||{}}catch(e){return{}}}
+function wset(o){try{localStorage.setItem(wKey(),JSON.stringify(o))}catch(e){}}
+function wPub(){return"c"+RebelAuth.h(FB.cfg.code+":pub").slice(0,16)}
+function wSec(){return RebelAuth.h(FB.cfg.code+":key").slice(0,32)}
+function wU(){return FB.cfg.url.replace(/\/+$/,"")+"/rebelCatalog/"+wPub()+".json"}
+function ihash(s){var h=0,i;for(i=0;i<s.length;i+=7)h=(h*31+s.charCodeAt(i))|0;return s.length+"-"+(h>>>0).toString(36)}
+function wShow(s,m){WS.st=s;WS.msg=m||"";var e=$("wbst");if(e)e.textContent=s=="ok"?"Publicado en la web ("+m+").":s=="sync"?"Publicando…":s=="err"?m:"Sin publicar."}
+function wErr(e){wShow("err",e.message=="perm"?"Sin permiso para publicar: revisá las reglas y el dato catalogKeys (pasos abajo).":e.message=="net"?"No se pudo conectar. Se reintenta con el próximo cambio.":"Error de Firebase ("+e.message+").")}
+function webQueue(){if(FB.cfg&&FB.cfg.on&&FB.cfg.web){clearTimeout(WT);WT=setTimeout(function(){webPush()},2500)}}
+function webPush(manual){if(!FB.cfg||!FB.cfg.on||!FB.cfg.web||!S)return Promise.resolve();wShow("sync");
+ var up=wget(),body={k:wSec()},items=[],seen={},nu={};
+ S.prods.forEach(function(p){var o={id:p.id,name:p.name,cat:p.cat,price:+p.price||0,priceCash:+p.priceCash||0,min:+p.min||0,stock:p.stock||{}},im=p.img||"";
+  if(/^https?:\/\//.test(im))o.img=im;else if(/^data:image\//.test(im)){o.ih=ihash(im);seen[p.id]=1;nu[p.id]=o.ih;if(up[p.id]!==o.ih)body["data/img/"+p.id]=im}else if(im)o.imk=im;items.push(o)});
+ Object.keys(up).forEach(function(id){if(!seen[id])body["data/img/"+id]=null});
+ body["data/items"]=items;body["data/meta"]={t:Date.now(),n:items.length};
+ return fbf(wU(),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(){wset(nu);wShow("ok",new Date().toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));if(manual)toast("Catálogo publicado en la web")},wErr)}
+function webBox(){if(!FB.cfg||!FB.cfg.on)return'<div class="bx"><h3>Publicar en la web</h3><p style="color:var(--mut);margin:0">Primero conectá la nube (arriba) para poder publicar el catálogo en la web.</p></div>';
+ var pub=wPub(),sec=wSec(),on=!!FB.cfg.web,rules=JSON.stringify({rules:{".read":false,".write":false,rebelStock:{"$codigo":{".read":true,".write":true}},rebelCatalog:{"$pub":{data:{".read":true},".write":"newData.child('k').val() === root.child('catalogKeys').child($pub).val()"}}}},null,1);
+ return'<div class="bx"><h3>Publicar en la web</h3><p style="color:var(--mut);margin-top:0">Mantiene la web de la tienda al día con tus precios y tu stock por talle. Solo se publican nombre, colección, precios, stock y foto. <b>Nunca</b> se publican costos ni ventas.</p><label style="display:flex;align-items:center;gap:8px;font-weight:700"><input type="checkbox" data-a="wbt" style="width:18px;height:18px;accent-color:#121110"'+(on?" checked":"")+'> Publicar catálogo en la web</label><p id="wbst" style="font-size:13px;color:var(--mut)">'+(WS.st=="ok"?"Publicado en la web ("+WS.msg+").":WS.st=="err"?esc(WS.msg):on?"Activado.":"Sin publicar.")+'</p>'+(on?'<button class="btn s" data-a="wbs">Publicar ahora</button>':"")
+ +'<h3 style="margin-top:18px">Datos para pegar en la web</h3><div class="f"><label class="w">URL de la base<input class="in" readonly value="'+esc(FB.cfg.url)+'"></label><label class="w">ID público <button class="btn s o" data-a="wbc" data-v="'+esc(pub)+'" style="margin-left:6px">Copiar</button><input class="in" readonly value="'+esc(pub)+'"></label></div>'
+ +'<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Configuración de Firebase (una sola vez)</summary><ol style="padding-left:18px;color:var(--mut);font-size:13px"><li>En Realtime Database → pestaña Reglas, reemplazá todo por esto y publicá:<pre style="white-space:pre-wrap;background:var(--paper);padding:8px;margin:6px 0">'+esc(rules)+'</pre></li><li>En la pestaña Datos, pasá el mouse por la raíz y tocá «+». Nombre: <b>catalogKeys</b>. Dentro de ese dato tocá «+» otra vez: nombre <b>'+esc(pub)+'</b> y valor <b>'+esc(sec)+'</b> <button class="btn s o" data-a="wbc" data-v="'+esc(sec)+'">Copiar clave</button></li><li>Activá «Publicar catálogo en la web». Con la regla de arriba solo esta app puede escribir el catálogo; cualquiera puede leerlo, pero no ve costos ni ventas.</li></ol></details></div>'}
+function nube(){return'<div class="top"><h2>Nube</h2></div>'+fbBox()+webBox()+acctBox()}
 function acctBox(){var a=users()[user]||{};return'<div class="bx"><h3>Mi cuenta</h3><div class="f"><label class="w">Apodo<input class="in" id="mn" maxlength="24" value="'+esc(a.nick||"")+'" placeholder="Cómo querés que te llamemos"></label></div><button class="btn s" data-a="nick" style="margin-top:12px">Guardar apodo</button></div>'}
 var TABS=[["dash","Resumen"],["inv","Inventario"],["vta","Ventas"],["mov","Caja"],["cie","Vendedores"],["nube","Nube"]];
 function nav(){$("nav").innerHTML=TABS.map(function(t){return'<button class="tab'+(view==t[0]?" on":"")+'" data-v="'+t[0]+'">'+t[1]+"</button>"}).join("")+'<button class="tab" data-v="out">Salir</button>';
@@ -309,6 +334,7 @@ function bind(){var v=$("v");v.onclick=function(e){var b=e.target.closest("[data
  else if(a=="fbc"){var fu=$("fu").value.trim().replace(/\/+$/,""),fcd=$("fc").value.trim();if(!/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/i.test(fu)){toast("La URL no parece de Firebase Realtime Database");return}if(!/^[A-Za-z0-9_-]{8,64}$/.test(fcd)){toast("El código: 8 a 64 letras, números, - o _");return}FB.cfg={url:fu,code:fcd,on:1};fbSet(FB.cfg);fbConnect()}
  else if(a=="fbs"){fbSync(1)}
  else if(a=="fbd"){FB.cfg.on=0;fbSet(FB.cfg);clearInterval(FB.poll);fbShow("off");render();toast("Desconectado de la nube")}
+ else if(a=="wbs"){webPush(1)}else if(a=="wbt"){FB.cfg.web=b.checked?1:0;fbSet(FB.cfg);if(FB.cfg.web)webPush(1);else wShow("off");render()}else if(a=="wbc"){var cv=d.v||"";if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(cv).then(function(){toast("Copiado")},function(){toast("No se pudo copiar")});else toast("Copialo a mano")}
  else if(a=="nick"){var us=users(),nv=$("mn").value.trim().slice(0,24);if(us[user]){if(nv)us[user].nick=nv;else delete us[user].nick;try{localStorage.setItem(UK,JSON.stringify(us))}catch(e){}}$("who").textContent=nick();toast("Apodo guardado")}
  else if(a=="exp"){var u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"})),l=document.createElement("a");l.href=u;l.download="rebel-stock-"+today()+".json";l.click()}};
  var qi=$("q");if(qi)qi.oninput=function(){q=qi.value.toLowerCase();var pos=qi.selectionStart;render();var n=$("q");n.focus();n.setSelectionRange(pos,pos)};
